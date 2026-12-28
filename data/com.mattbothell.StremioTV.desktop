@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Stremio TV
+Comment=Stremio for a TV and a remote
+Icon=com.mattbothell.StremioTV
+Categories=AudioVideo;Video;Player;
+Type=Application
+Exec=stremio-tv %u
+MimeType=x-scheme-handler/stremio;
+Terminal=false
+StartupNotify=true

@@ -22,6 +22,7 @@ use crate::{
 };
 
 const PRELOAD_SCRIPT: &str = include_str!("ipc/preload.js");
+const MEMORY_SCRIPT: &str = include_str!("ipc/memory.js");
 
 #[derive(Properties, Default)]
 #[properties(wrapper_type = super::Application)]
@@ -80,6 +81,7 @@ impl ApplicationImpl for Application {
         let webview = WebView::default();
         webview.load_uri(&startup_url);
         webview.inject_script(PRELOAD_SCRIPT);
+        webview.inject_script(MEMORY_SCRIPT);
         webview.dev_mode(dev_mode);
 
         let window = Window::new(&app);
@@ -284,6 +286,8 @@ impl ApplicationImpl for Application {
         ));
 
         window.present();
+        // Always full screen: there is no mouse to do it with.
+        window.set_fullscreen(true);
 
         *self.tray.borrow_mut() = Some(tray);
         *self.mpris.borrow_mut() = Some(mpris);

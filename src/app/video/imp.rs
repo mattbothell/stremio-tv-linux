@@ -18,7 +18,19 @@ use tracing::{error, warn};
 
 use crate::{app::config::APP_ID, spawn_local};
 
+/// Stands in for `glFenceSync` and makes nothing.
+extern "C" fn no_fence(_condition: u32, _flags: u32) -> *const c_void {
+    std::ptr::null()
+}
+
 fn get_proc_address(_context: &GLContext, name: &str) -> *mut c_void {
+    // mpv 0.41 makes a fence for every frame and never frees it when drawing inside another
+    // app (mpv #17217, fixed in 0.42). It insists on having the function, but copes with
+    // getting no fence. Direct rendering is the one thing that relies on them: off below.
+    if name == "glFenceSync" {
+        return no_fence as *mut c_void;
+    }
+
     epoxy::get_proc_addr(name) as _
 }
 
@@ -68,6 +80,7 @@ impl Default for Video {
             // the EGL/dmabuf interop (VAAPI on Mesa) and keep frames on the GPU.
             // `auto-safe` falls back to software when no safe interop exists.
             init.set_property("hwdec", "auto-safe")?;
+            init.set_property("vd-lavc-dr", "no")?;
             init.set_property("terminal", "yes")?;
             init.set_property("msg-level", msg_level)?;
             Ok(())

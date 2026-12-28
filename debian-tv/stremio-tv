@@ -1,0 +1,58 @@
+#!/bin/bash
+# Starts Stremio TV with the files the package installed.
+export GSK_RENDERER="${GSK_RENDERER:-opengl}"
+export SERVER_PATH=/usr/lib/stremio-tv/server.js
+export FFMPEG_BIN=/usr/bin/ffmpeg FFPROBE_BIN=/usr/bin/ffprobe
+VERSION=$(cat /usr/lib/stremio-tv/version)
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/stremio-tv"
+mkdir -p "$STATE"
+
+# Never let Stremio use up the whole box: past this, only Stremio is closed.
+GROUP=$(sed -n 's/^0:://p' /proc/self/cgroup)
+UNIT=${GROUP##*/}
+case "$UNIT" in
+  streamtv-app-*.scope | app-*) systemctl --user set-property --runtime "$UNIT" MemoryMax=65% MemorySwapMax=512M 2>/dev/null ;;
+  *) UNIT= ;;
+esac
+out_of_memory() { [ -n "$UNIT" ] && grep -qE '^oom_kill [1-9]' "/sys/fs/cgroup$GROUP/memory.events" 2>/dev/null; }
+
+# After two crashes in a row, draw without sharing graphics memory: slower, but it avoids the
+# graphics driver problems other people have reported. Stays on until the next version.
+[ "$(cat "$STATE/safe" 2>/dev/null)" = "$VERSION" ] || rm -f "$STATE/safe"
+bad=$(cat "$STATE/crashes" 2>/dev/null || echo 0)
+if [ "$bad" -ge 2 ] 2>/dev/null; then echo "$VERSION" > "$STATE/safe"; bad=0; fi
+[ -e "$STATE/safe" ] && export WEBKIT_DISABLE_DMABUF_RENDERER=1
+echo $((bad + 1)) > "$STATE/crashes" # taken back when it ends well
+HEALTH=/run/streamtv-updater/health
+ended_well() {
+  echo 0 > "$STATE/crashes"
+  # Closed before the 15 seconds below: that isn't "it didn't start", so the updater must not undo it.
+  [ -e "$HEALTH/stremio-tv" ] || rm -f "$HEALTH/stremio-tv.opened"
+}
+
+# What happened last time, for finding problems later. Errors and memory use only.
+LOG="$STATE/last.log"
+[ -f "$LOG" ] && mv "$LOG" "$STATE/previous.log"
+echo "$(date '+%F %T') version $VERSION, crashes before: $bad, safe: $([ -e "$STATE/safe" ] && echo yes || echo no), unit: ${UNIT:-none}" > "$LOG"
+
+/usr/lib/stremio-tv/stremio-tv "$@" 2> >(grep --line-buffered -E 'ERROR|WARN|panicked|rror' | grep --line-buffered -v 'Deprecat' | cut -c1-300 | head -n 300 >> "$LOG") &
+app=$!
+trap 'out_of_memory || ended_well; kill -TERM $app 2>/dev/null' TERM HUP INT
+
+(
+  # Still running after 15 seconds: tell the TV box's updater this version works.
+  sleep 15
+  kill -0 $app 2>/dev/null || exit
+  [ -d "$HEALTH" ] && echo "$VERSION" > "$HEALTH/stremio-tv"
+  for _ in $(seq 1 240); do
+    kill -0 $app 2>/dev/null || exit
+    echo "$(date +%T) MB used: $(($(cat "/sys/fs/cgroup$GROUP/memory.current" 2>/dev/null || echo 0) / 1048576)), box free: $(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)" >> "$LOG"
+    sleep 30
+  done
+) &
+watch=$!
+wait $app; code=$?
+pkill -P $watch; kill $watch 2>/dev/null
+echo "$(date '+%F %T') ended with code $code$(out_of_memory && echo ', out of memory')" >> "$LOG"
+[ $code = 0 ] && ended_well
+exit $code

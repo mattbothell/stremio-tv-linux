@@ -1,3 +1,8 @@
+> **Stremio TV for Linux.** A community fork for a TV box driven by a remote, not affiliated with
+> Stremio. It opens the TV screens from [stremio-tv-web](https://github.com/mattbothell/stremio-tv-web)
+> full screen, uses less memory, and is packaged for Ubuntu 26.04 with `debian-tv/build.sh`.
+> Everything below is from the original project.
+
 <div align="center">
 
 ![Stremio icon](data/icons/com.stremio.Stremio.svg "Stremio icon")

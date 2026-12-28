@@ -245,8 +245,11 @@ impl WindowImpl for Window {
     fn close_request(&self) -> glib::Propagation {
         self.parent_close_request();
 
-        let widget = self.obj();
-        widget.set_visible(false);
+        // Upstream hides in the tray and plays on. On a TV, closing (StreamTV's Home button
+        // asks for it) means stop.
+        if let Some(app) = self.obj().application() {
+            app.quit();
+        }
 
         glib::Propagation::Stop
     }

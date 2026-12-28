@@ -2,7 +2,7 @@ use std::{fs, path::Path, process::Command};
 
 use anyhow::{Context, Result, bail};
 
-const APP_ID: &str = "com.stremio.Stremio";
+const APP_ID: &str = "com.mattbothell.StremioTV";
 const GETTEXT_DOMAIN: &str = "stremio";
 const GETTEXT_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/po");
 const DATA_DIR: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/data");
